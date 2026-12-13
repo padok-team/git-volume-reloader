@@ -23,7 +23,7 @@ func main() {
 	)
 
 	if err := checkoutGitRepository(sshPrivateKey, workingDir, repositoryURL, gitBranch); err != nil {
-		log.Fatalf("failed to checkout branch %q of repository %q into directory %q: %w", gitBranch, repositoryURL, workingDir, err)
+		log.Fatalf("failed to checkout branch %q of repository %q into directory %q: %v", gitBranch, repositoryURL, workingDir, err)
 	}
 
 	var webhookHandler http.HandlerFunc
@@ -32,7 +32,7 @@ func main() {
 	case "github":
 		webhookHandler, err = handleGithubWebhook(gitBranch, githubSecret, workingDir, sshPrivateKey)
 		if err != nil {
-			log.Fatalf("failed to prepare webhook: %w", err)
+			log.Fatalf("failed to prepare webhook: %v", err)
 		}
 	default:
 		log.Fatalf("unknown git provider %q; current implementation only accepts \"github\"", gitProvider)
@@ -43,7 +43,7 @@ func main() {
 
 	log.Println("Listening for requests on port 80...")
 	if err := http.ListenAndServe(":80", nil); err != nil {
-		log.Fatalf("failed to start HTTP server: %w", err)
+		log.Fatalf("failed to start HTTP server: %v", err)
 	}
 }
 
@@ -89,6 +89,7 @@ func handleGithubWebhook(gitBranch, githubSecret, workingDir string, sshPrivateK
 		case nil: // no error, do nothing.
 		case github.ErrEventNotFound:
 			log.Info("webhook called for non-existing event, skipping")
+			return
 		default:
 			log.Errorf("could not parse payload: %q", err)
 			http.Error(w, "Invalid payload", http.StatusBadRequest)
@@ -97,12 +98,12 @@ func handleGithubWebhook(gitBranch, githubSecret, workingDir string, sshPrivateK
 
 		pushEvent := payload.(github.PushPayload)
 		if pushEvent.Ref != gitBranch {
-			log.Info("webhook called for ref %q, skipping", pushEvent.Ref)
+			log.Infof("webhook called for ref %q, skipping", pushEvent.Ref)
 			return
 		}
 
 		if err := updateRepository(workingDir, sshPrivateKey); err != nil {
-			log.Errorf("failed to update repository: %w", err)
+			log.Errorf("failed to update repository: %v", err)
 			http.Error(w, "Internal error", http.StatusInternalServerError)
 			return
 		}
